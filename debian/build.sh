@@ -18,6 +18,9 @@
 #   debian/build.sh --snapshot --build 20261020130000
 #                                              # and marked as this build,
 #                                              # e.g. 1.0~git20261020120000.1a2b3c4-1+ci20261020130000
+#   debian/build.sh --snapshot --suffix unwritten1
+#                                              # and marked as a distribution's
+#                                              # own build, e.g. ...-1+unwritten1
 #   debian/build.sh --skip cutefish-webkit     # every package but this one
 #   debian/build.sh --dependents cutefish-framework
 #                                              # this one and every package
@@ -33,6 +36,7 @@ OUT="$PACKAGING/out/debian"
 INSTALL=false
 SNAPSHOT=false
 BUILD=
+SUFFIX=
 SKIP=()
 DEPENDENTS=false
 LIST=false
@@ -41,6 +45,7 @@ while [[ "${1:-}" == --* ]]; do
     --install) INSTALL=true ;;
     --snapshot) SNAPSHOT=true ;;
     --build) BUILD="${2:?--build needs an id}"; shift ;;
+    --suffix) SUFFIX="${2:?--suffix needs a name}"; shift ;;
     --skip) SKIP+=("${2:?--skip needs a project}"); shift ;;
     --dependents) DEPENDENTS=true ;;
     --list) LIST=true ;;
@@ -51,6 +56,14 @@ done
 
 if [[ -n "$BUILD" && "$SNAPSHOT" == false ]]; then
   echo "Error: --build needs --snapshot" >&2
+  exit 1
+fi
+if [[ -n "$SUFFIX" && "$SNAPSHOT" == false ]]; then
+  echo "Error: --suffix needs --snapshot" >&2
+  exit 1
+fi
+if [[ -n "$SUFFIX" && ! "$SUFFIX" =~ ^[a-z][a-z0-9.]*$ ]]; then
+  echo "Error: --suffix takes lowercase letters, digits and dots, starting with a letter" >&2
   exit 1
 fi
 
@@ -246,6 +259,12 @@ for project in "${PROJECTS[@]}"; do
   # suffix would mark a binNMU, which dpkg-genchanges takes off the source.
   if [[ -n "$BUILD" ]]; then
     version="$version+ci$BUILD"
+  fi
+
+  # A distribution's own build of a package sorts after the published one of
+  # the same commit, since its letters follow "ci".
+  if [[ -n "$SUFFIX" ]]; then
+    version="$version+$SUFFIX"
   fi
 
   echo
